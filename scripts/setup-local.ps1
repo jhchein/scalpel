@@ -21,9 +21,9 @@ if (-not $endpointMatch.Success) {
 }
 
 $endpoint = $endpointMatch.Groups[1].Value
-$env:SCALPEL_ENDPOINT = $endpoint
+$env:AZURE_AI_FOUNDRY_ENDPOINT = $endpoint
 
-Write-Host "SCALPEL_ENDPOINT set to: $endpoint"
+Write-Host "AZURE_AI_FOUNDRY_ENDPOINT set to: $endpoint"
 Write-Host ""
 Write-Host "To start the function locally:"
 Write-Host "  cd function"

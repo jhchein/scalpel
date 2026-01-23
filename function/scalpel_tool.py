@@ -76,11 +76,11 @@ class ScalpelToolError(Exception):
 
 def _get_model_client() -> ChatCompletionsClient:
     """Create Azure AI Foundry client from environment config."""
-    endpoint = os.environ.get("SCALPEL_ENDPOINT")
-    api_version = os.environ.get("SCALPEL_API_VERSION", "2024-05-01-preview")
+    endpoint = os.environ.get("AZURE_AI_FOUNDRY_ENDPOINT")
+    api_version = os.environ.get("AZURE_AI_FOUNDRY_API_VERSION", "2025-04-01-preview")
 
     if not endpoint:
-        raise ScalpelToolError("SCALPEL_ENDPOINT environment variable not set")
+        raise ScalpelToolError("AZURE_AI_FOUNDRY_ENDPOINT environment variable not set")
 
     credential = DefaultAzureCredential()
     return ChatCompletionsClient(

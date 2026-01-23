@@ -9,13 +9,16 @@ param location string = resourceGroup().location
 param resourceSuffix string = uniqueString(resourceGroup().id)
 
 @description('Azure AI Foundry endpoint URL')
-param scalpelEndpoint string
+param azureAiFoundryEndpoint string
 
 @description('API version for Azure AI Foundry')
-param scalpelApiVersion string = '2025-04-01-preview'
+param azureAiFoundryApiVersion string = '2025-04-01-preview'
 
 @description('Maximum document lines (default 2000)')
 param scalpelMaxLines int = 2000
+
+@description('Resource ID of the Azure AI Services/OpenAI resource for RBAC (optional)')
+param aiServicesResourceId string = ''
 
 // Resource names
 var functionAppName = 'func-scalpel-${resourceSuffix}'
@@ -91,12 +94,12 @@ resource functionApp 'Microsoft.Web/sites@2025-03-01' = {
           value: appInsights.properties.ConnectionString
         }
         {
-          name: 'SCALPEL_ENDPOINT'
-          value: scalpelEndpoint
+          name: 'AZURE_AI_FOUNDRY_ENDPOINT'
+          value: azureAiFoundryEndpoint
         }
         {
-          name: 'SCALPEL_API_VERSION'
-          value: scalpelApiVersion
+          name: 'AZURE_AI_FOUNDRY_API_VERSION'
+          value: azureAiFoundryApiVersion
         }
         {
           name: 'SCALPEL_MAX_LINES'
@@ -108,12 +111,26 @@ resource functionApp 'Microsoft.Web/sites@2025-03-01' = {
 }
 
 // Role assignment: Cognitive Services OpenAI User
-// This grants the Function App's managed identity access to Azure AI Foundry
-// Note: This must be applied at the AI Foundry resource level, not here
-// The actual role assignment depends on how the AI endpoint is configured
+// Grants the Function App's managed identity access to Azure AI Foundry
+// Only created if aiServicesResourceId is provided
+var cognitiveServicesOpenAIUserRoleId = '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd'
+
+resource aiServicesRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!empty(aiServicesResourceId)) {
+  name: guid(aiServicesResourceId, functionApp.id, cognitiveServicesOpenAIUserRoleId)
+  scope: resourceGroup()
+  properties: {
+    roleDefinitionId: subscriptionResourceId(
+      'Microsoft.Authorization/roleDefinitions',
+      cognitiveServicesOpenAIUserRoleId
+    )
+    principalId: functionApp.identity.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
 
 // Outputs
 output functionAppName string = functionApp.name
 output functionAppHostName string = functionApp.properties.defaultHostName
+output functionAppMcpEndpoint string = 'https://${functionApp.properties.defaultHostName}/runtime/webhooks/mcp'
 output managedIdentityPrincipalId string = functionApp.identity.principalId
 output storageAccountName string = storageAccount.name

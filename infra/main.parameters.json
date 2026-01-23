@@ -1,0 +1,18 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "azureAiFoundryEndpoint": {
+      "value": "${AZURE_AI_FOUNDRY_ENDPOINT}"
+    },
+    "azureAiFoundryApiVersion": {
+      "value": "${AZURE_AI_FOUNDRY_API_VERSION=2025-04-01-preview}"
+    },
+    "scalpelMaxLines": {
+      "value": "${SCALPEL_MAX_LINES=2000}"
+    },
+    "aiServicesResourceId": {
+      "value": "${AI_SERVICES_RESOURCE_ID=}"
+    }
+  }
+}

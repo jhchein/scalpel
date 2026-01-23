@@ -21,7 +21,12 @@ hooks:
     shell: pwsh
     run: |
       Write-Host "Provisioning Scalpel MCP Tool infrastructure..."
-      Write-Host "Ensure you have set SCALPEL_ENDPOINT in your environment"
+      Write-Host ""
+      Write-Host "Required parameters:"
+      Write-Host "  - azureAiFoundryEndpoint: Your Azure AI Foundry endpoint URL"
+      Write-Host ""
+      Write-Host "Optional parameters:"
+      Write-Host "  - aiServicesResourceId: Resource ID for automatic RBAC setup"
 
   predeploy:
     shell: pwsh
@@ -30,8 +35,25 @@ hooks:
   postprovision:
     shell: pwsh
     run: |
-      Write-Host "Provisioning complete!"
-      Write-Host "Next steps:"
-      Write-Host "  1. Grant 'Cognitive Services OpenAI User' role to the managed identity"
-      Write-Host "  2. Run 'azd deploy' to deploy the function code"
-      Write-Host "  3. Configure Agent Service to use the MCP endpoint"
+      $outputs = azd env get-values --output json | ConvertFrom-Json
+      Write-Host ""
+      Write-Host "========================================" -ForegroundColor Green
+      Write-Host " Scalpel MCP Tool - Provisioning Complete" -ForegroundColor Green
+      Write-Host "========================================" -ForegroundColor Green
+      Write-Host ""
+      Write-Host "MCP Endpoint:"
+      Write-Host "  $($outputs.AZURE_FUNCTION_APP_MCP_ENDPOINT)" -ForegroundColor Cyan
+      Write-Host ""
+      Write-Host "Managed Identity Principal ID:"
+      Write-Host "  $($outputs.AZURE_FUNCTION_APP_PRINCIPAL_ID)" -ForegroundColor Cyan
+      Write-Host ""
+      if ([string]::IsNullOrEmpty($outputs.AI_SERVICES_RESOURCE_ID)) {
+        Write-Host "Note: RBAC not configured. Run manually:" -ForegroundColor Yellow
+        Write-Host "  az role assignment create --role 'Cognitive Services OpenAI User' \" -ForegroundColor Yellow
+        Write-Host "    --assignee $($outputs.AZURE_FUNCTION_APP_PRINCIPAL_ID) \" -ForegroundColor Yellow
+        Write-Host "    --scope <your-ai-services-resource-id>" -ForegroundColor Yellow
+      } else {
+        Write-Host "RBAC configured automatically for AI Services resource." -ForegroundColor Green
+      }
+      Write-Host ""
+      Write-Host "Next: Run 'azd deploy' to deploy the function code."
