@@ -69,6 +69,9 @@ resource functionApp 'Microsoft.Web/sites@2025-03-01' = {
   name: functionAppName
   location: location
   kind: 'functionapp,linux'
+  tags: {
+    'azd-service-name': 'function'
+  }
   identity: {
     type: 'SystemAssigned'
   }
