@@ -1,0 +1,23 @@
+{
+  "inputs": [
+    {
+      "type": "promptString",
+      "id": "mcp-extension-key",
+      "description": "Azure Functions MCP Extension System Key (from Portal: Function App > App keys > System keys > mcp_extension)",
+      "password": true
+    }
+  ],
+  "servers": {
+    "scalpel-local": {
+      "type": "sse",
+      "url": "http://localhost:7071/runtime/webhooks/mcp/sse"
+    },
+    "scalpel-remote": {
+      "type": "sse",
+      "url": "https://func-scalpel-nmkhki2cvkaxy.azurewebsites.net/runtime/webhooks/mcp/sse",
+      "headers": {
+        "x-functions-key": "${input:mcp-extension-key}"
+      }
+    }
+  }
+}

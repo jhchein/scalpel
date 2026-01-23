@@ -1,0 +1,10 @@
+# Azure Functions dependencies
+azure-functions>=1.17.0
+
+# Azure AI (same as CLI)
+azure-ai-inference>=1.0.0b4
+azure-identity>=1.15.0
+
+# Scalpel core library
+# For deployment, copy src/scalpel into function/ or use .funcignore
+# Local development uses sys.path manipulation in scalpel_tool.py

@@ -160,36 +160,75 @@ az login --tenant <your-tenant-id>
 
 ## Roadmap
 
-### Phase 0 (Current)
+### Phase 0 ✅
 
 - Single-file editing
 - Exact string matching
 - CLI with approval flow
 - Colorized logging
 
-### Phase 1: Robustness
+### Phase 1 (Current): MCP Tool
+
+- Azure Functions MCP server
+- VS Code / Copilot integration
+- `azd up` deployment
+- Managed Identity auth
+
+### Phase 2: Robustness
 
 - Flexible matching (whitespace, fuzzy)
 - Feedback loop on match failure
 - Multi-file editing
 
-### Phase 2: Agent Service
+### Phase 3: Agent Service
 
 - Azure AI Foundry Agent Service integration
 - Architect as stateful agent
-- Editor as MCP tool
-- Azure Storage support
+- Azure Storage support for large documents
 
-### Phase 3: Production
+## MCP Tool (Phase 1)
 
-- VNet isolation
-- Infrastructure as code
-- Azure Developer CLI integration
+Scalpel is available as an MCP tool for AI agents and GitHub Copilot.
+
+### Quick Start (Local)
+
+```bash
+# Start the MCP server
+cd function
+func start
+```
+
+Then connect from VS Code:
+1. Command palette → **MCP: List Servers**
+2. Start `scalpel-local`
+3. Use in Copilot agent mode
+
+### Demo
+
+In Copilot chat (agent mode):
+
+```
+Edit this document to fix the typo:
+
+# Product Spec
+This is a revolutoinary new product.
+```
+
+Result:
+
+```diff
+-This is a revolutoinary new product.
++This is a revolutionary new product.
+```
+
+See [function/README.md](function/README.md) for full setup and deployment instructions.
 
 ## Documentation
 
 - [Phase 0 Design Decisions](docs/decisions/2026-01-22%20-%20Phase%200%20Design%20Decisions.md)
 - [Phase 0 Architecture](docs/decisions/2026-01-22%20-%20Phase%200%20Architecture.md)
+- [Phase 1 MCP Tool Architecture](docs/decisions/2026-01-23%20-%20Phase%201%20MCP%20Tool%20Architecture.md)
+- [MCP Tool Setup & Deployment](function/README.md)
 - [Research: Implementing AI Agents for In-Place Document Editing](docs/research/2026-01-22%20-%20Implementing%20AI%20Agents%20for%20In‑Place%20Document%20Editing.md)
 - [Research: Structural Paradigms for Surgical Document Updates](docs/research/Structural%20Paradigms%20for%20Surgical%20Document%20Updates%20in%20Agentic%20Large%20Language%20Model%20Systems.md)
 

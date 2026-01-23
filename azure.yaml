@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
+
+name: scalpel-mcp-tool
+metadata:
+  template: scalpel-mcp-tool@1.0.0
+
+services:
+  function:
+    project: ./function
+    language: python
+    host: function
+
+infra:
+  provider: bicep
+  path: ./infra
+  module: main
+
+# Hooks for local development
+hooks:
+  preprovision:
+    shell: pwsh
+    run: |
+      Write-Host "Provisioning Scalpel MCP Tool infrastructure..."
+      Write-Host ""
+      Write-Host "Required parameters:"
+      Write-Host "  - azureAiFoundryEndpoint: Your Azure AI Foundry endpoint URL"
+      Write-Host ""
+      Write-Host "Optional parameters:"
+      Write-Host "  - aiServicesResourceId: Resource ID for automatic RBAC setup"
+
+  predeploy:
+    shell: pwsh
+    run: ./scripts/build-function.ps1
+
+  postprovision:
+    shell: pwsh
+    run: |
+      $outputs = azd env get-values --output json | ConvertFrom-Json
+      Write-Host ""
+      Write-Host "========================================" -ForegroundColor Green
+      Write-Host " Scalpel MCP Tool - Provisioning Complete" -ForegroundColor Green
+      Write-Host "========================================" -ForegroundColor Green
+      Write-Host ""
+      Write-Host "MCP Endpoint:"
+      Write-Host "  $($outputs.functionAppMcpEndpoint)" -ForegroundColor Cyan
+      Write-Host ""
+      Write-Host "Managed Identity Principal ID:"
+      Write-Host "  $($outputs.managedIdentityPrincipalId)" -ForegroundColor Cyan
+      Write-Host ""
+      Write-Host "Storage Account:"
+      Write-Host "  $($outputs.storageAccountName)" -ForegroundColor Cyan
+      Write-Host "  RBAC: Blob Data Owner, Queue/Table Data Contributor" -ForegroundColor Gray
+      Write-Host ""
+
+      # AI Services RBAC status
+      if ([string]::IsNullOrEmpty($outputs.AI_SERVICES_RESOURCE_ID) -or [string]::IsNullOrEmpty($outputs.AI_SERVICES_RESOURCE_GROUP)) {
+        Write-Host "AI Services RBAC: Not configured" -ForegroundColor Yellow
+        Write-Host "  To enable, set environment variables:" -ForegroundColor Yellow
+        Write-Host "    azd env set AI_SERVICES_RESOURCE_ID /subscriptions/.../providers/Microsoft.CognitiveServices/accounts/..." -ForegroundColor Yellow
+        Write-Host "    azd env set AI_SERVICES_RESOURCE_GROUP <resource-group-name>" -ForegroundColor Yellow
+        Write-Host "  Then run 'azd provision' again." -ForegroundColor Yellow
+      } else {
+        Write-Host "AI Services RBAC:" -ForegroundColor Cyan
+        Write-Host "  Resource: $($outputs.AI_SERVICES_RESOURCE_ID)" -ForegroundColor Gray
+        Write-Host "  Role: Cognitive Services OpenAI User (assigned via Bicep)" -ForegroundColor Gray
+      }
+      Write-Host ""
+      Write-Host "Note: RBAC propagation may take 5-10 minutes." -ForegroundColor Gray
+      Write-Host ""
+      Write-Host "Next: Run 'azd deploy' to deploy the function code."

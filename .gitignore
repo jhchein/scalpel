@@ -18,6 +18,16 @@ config.yaml
 # Runtime logs
 logs/
 
+# Azurite local storage emulator
+__azurite_db_*.json
+__blobstorage__/
+
+# Azure Functions local settings (contains secrets)
+function/local.settings.json
+
+# Azure Developer CLI environment (contains secrets)
+.azure/
+
 # Documentation and GitHub files
 .github/instructions/*
 .github/prompts/*
@@ -25,3 +35,6 @@ logs/
 docs/decisions/*
 docs/research/*
 docs/updates/*
+
+# Pytest cache
+.pytest_cache/
