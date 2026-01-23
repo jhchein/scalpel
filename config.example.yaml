@@ -2,11 +2,13 @@
 # Copy this file to config.yaml and fill in your values
 # config.yaml is gitignored
 
-# Your Azure AI Foundry endpoint
-endpoint: "https://<your-resource>.services.ai.azure.com"
+# Your Azure AI Foundry endpoint (includes deployment path)
+# Get this from: AI Foundry portal > Your project > Deployments > Target URI
+# Format: https://<resource>.cognitiveservices.azure.com/openai/deployments/<deployment>
+endpoint: "https://<your-resource>.cognitiveservices.azure.com/openai/deployments/<your-deployment>"
 
-# Model deployment name
-deployment: "gpt-51"
+# API version for Azure OpenAI
+api_version: "2024-05-01-preview"
 
 # Authentication uses DefaultAzureCredential (RBAC)
 # Ensure you have:
