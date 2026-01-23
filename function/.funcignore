@@ -1,0 +1,23 @@
+# Ignore patterns for Azure Functions deployment
+
+.git/
+.github/
+.venv/
+.vscode/
+.pytest_cache/
+**pycache**/
+_.pyc
+_.pyo
+_.pyd
+.Python
+tests/
+docs/
+samples/
+logs/
+_.md
+\*.yaml
+!host.json
+!local.settings.json
+!function_app.py
+!scalpel_tool.py
+!requirements.txt

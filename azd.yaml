@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
+
+name: scalpel-mcp-tool
+metadata:
+  template: scalpel-mcp-tool@1.0.0
+
+services:
+  function:
+    project: ./function
+    language: python
+    host: function
+
+infra:
+  provider: bicep
+  path: ./infra
+  module: main
+
+# Hooks for local development
+hooks:
+  preprovision:
+    shell: pwsh
+    run: |
+      Write-Host "Provisioning Scalpel MCP Tool infrastructure..."
+      Write-Host "Ensure you have set SCALPEL_ENDPOINT in your environment"
+
+  predeploy:
+    shell: pwsh
+    run: ./scripts/build-function.ps1
+
+  postprovision:
+    shell: pwsh
+    run: |
+      Write-Host "Provisioning complete!"
+      Write-Host "Next steps:"
+      Write-Host "  1. Grant 'Cognitive Services OpenAI User' role to the managed identity"
+      Write-Host "  2. Run 'azd deploy' to deploy the function code"
+      Write-Host "  3. Configure Agent Service to use the MCP endpoint"
