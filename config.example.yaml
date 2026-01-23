@@ -1,0 +1,16 @@
+# Scalpel - Azure AI Foundry Configuration
+# Copy this file to config.yaml and fill in your values
+# config.yaml is gitignored
+
+# Your Azure AI Foundry endpoint
+endpoint: "https://<your-resource>.services.ai.azure.com"
+
+# Model deployment name
+deployment: "gpt-51"
+
+# Authentication uses DefaultAzureCredential (RBAC)
+# Ensure you have:
+#   - Azure CLI: az login
+#   - Or VS Code Azure extension signed in
+#   - Or appropriate environment variables for service principal
+

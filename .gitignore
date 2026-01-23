@@ -1,0 +1,21 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Scalpel specific
+config.yaml           # Contains endpoint (use config.example.yaml as template)
+*.backup              # Rollback files created by scalpel
+logs/                 # Runtime logs
+.github/instructions/*
+.github/prompts/*
+.github/copilot-instructions.md
+docs/decisions/*
+docs/research/*
+docs/updates/*

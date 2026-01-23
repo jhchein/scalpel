@@ -1,0 +1,38 @@
+[project]
+name = "scalpel"
+version = "0.1.0"
+description = "Surgical document editing with SEARCH/REPLACE blocks"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Your Name", email = "you@example.com" }]
+keywords = ["llm", "editing", "search-replace", "document"]
+
+# Core library has no dependencies
+dependencies = []
+
+[project.optional-dependencies]
+cli = [
+    "azure-ai-inference>=1.0.0b4",
+    "azure-identity>=1.15.0",
+    "pyyaml>=6.0",
+    "colorama>=0.4.6",
+]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=4.0",
+]
+
+[project.scripts]
+scalpel = "scalpel.cli.main:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/scalpel"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
