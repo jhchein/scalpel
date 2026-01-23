@@ -13,6 +13,9 @@
     },
     "aiServicesResourceId": {
       "value": "${AI_SERVICES_RESOURCE_ID=}"
+    },
+    "aiServicesResourceGroup": {
+      "value": "${AI_SERVICES_RESOURCE_GROUP=}"
     }
   }
 }

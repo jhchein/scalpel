@@ -20,6 +20,9 @@ param scalpelMaxLines int = 2000
 @description('Resource ID of the Azure AI Services/OpenAI resource for RBAC (optional)')
 param aiServicesResourceId string = ''
 
+@description('Resource group name containing the AI Services resource (required if aiServicesResourceId is provided)')
+param aiServicesResourceGroup string = ''
+
 // Resource names
 var functionAppName = 'func-scalpel-${resourceSuffix}'
 var storageName = 'stscalpel${resourceSuffix}'
@@ -200,17 +203,14 @@ resource storageTableDataContributorRole 'Microsoft.Authorization/roleAssignment
 }
 
 // RBAC: Cognitive Services OpenAI User (for AI Foundry access)
-// Only created if aiServicesResourceId is provided
-resource aiServicesRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!empty(aiServicesResourceId)) {
-  name: guid(aiServicesResourceId, functionApp.id, cognitiveServicesOpenAIUserRoleId)
-  scope: resourceGroup()
-  properties: {
-    roleDefinitionId: subscriptionResourceId(
-      'Microsoft.Authorization/roleDefinitions',
-      cognitiveServicesOpenAIUserRoleId
-    )
+// Deployed as a module to the AI Services resource group (cross-RG deployment)
+// Only created if aiServicesResourceId and aiServicesResourceGroup are provided
+module aiServicesRbac 'modules/aiServicesRbac.bicep' = if (!empty(aiServicesResourceId) && !empty(aiServicesResourceGroup)) {
+  name: 'aiServicesRbacDeployment'
+  scope: resourceGroup(aiServicesResourceGroup)
+  params: {
+    aiServicesResourceId: aiServicesResourceId
     principalId: functionApp.identity.principalId
-    principalType: 'ServicePrincipal'
   }
 }
 

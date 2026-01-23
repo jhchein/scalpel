@@ -49,18 +49,20 @@ hooks:
       Write-Host ""
       Write-Host "Storage Account:"
       Write-Host "  $($outputs.storageAccountName)" -ForegroundColor Cyan
-      Write-Host "  RBAC roles assigned: Blob Data Owner, Queue/Table Data Contributor" -ForegroundColor Gray
+      Write-Host "  RBAC: Blob Data Owner, Queue/Table Data Contributor" -ForegroundColor Gray
       Write-Host ""
-      if ([string]::IsNullOrEmpty($outputs.AI_SERVICES_RESOURCE_ID)) {
-        Write-Host "AI Services RBAC: Not configured (AI_SERVICES_RESOURCE_ID not set)" -ForegroundColor Yellow
-        Write-Host "  To enable, add to .azure/<env>/.env:" -ForegroundColor Yellow
-        Write-Host "    AI_SERVICES_RESOURCE_ID=/subscriptions/.../providers/Microsoft.CognitiveServices/accounts/..." -ForegroundColor Yellow
-        Write-Host "  Then run 'azd provision' again, or assign manually:" -ForegroundColor Yellow
-        Write-Host "    az role assignment create --role 'Cognitive Services OpenAI User' ``" -ForegroundColor Yellow
-        Write-Host "      --assignee $($outputs.managedIdentityPrincipalId) ``" -ForegroundColor Yellow
-        Write-Host "      --scope <your-ai-services-resource-id>" -ForegroundColor Yellow
+
+      # AI Services RBAC status
+      if ([string]::IsNullOrEmpty($outputs.AI_SERVICES_RESOURCE_ID) -or [string]::IsNullOrEmpty($outputs.AI_SERVICES_RESOURCE_GROUP)) {
+        Write-Host "AI Services RBAC: Not configured" -ForegroundColor Yellow
+        Write-Host "  To enable, set environment variables:" -ForegroundColor Yellow
+        Write-Host "    azd env set AI_SERVICES_RESOURCE_ID /subscriptions/.../providers/Microsoft.CognitiveServices/accounts/..." -ForegroundColor Yellow
+        Write-Host "    azd env set AI_SERVICES_RESOURCE_GROUP <resource-group-name>" -ForegroundColor Yellow
+        Write-Host "  Then run 'azd provision' again." -ForegroundColor Yellow
       } else {
-        Write-Host "AI Services RBAC: Configured via Bicep" -ForegroundColor Green
+        Write-Host "AI Services RBAC:" -ForegroundColor Cyan
+        Write-Host "  Resource: $($outputs.AI_SERVICES_RESOURCE_ID)" -ForegroundColor Gray
+        Write-Host "  Role: Cognitive Services OpenAI User (assigned via Bicep)" -ForegroundColor Gray
       }
       Write-Host ""
       Write-Host "Note: RBAC propagation may take 5-10 minutes." -ForegroundColor Gray
