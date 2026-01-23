@@ -9,10 +9,16 @@ wheels/
 # Virtual environments
 .venv
 
-# Scalpel specific
-config.yaml           # Contains endpoint (use config.example.yaml as template)
-*.backup              # Rollback files created by scalpel
-logs/                 # Runtime logs
+# Secret configuration files
+config.yaml
+
+# Rollback files created by scalpel
+*.backup
+
+# Runtime logs
+logs/
+
+# Documentation and GitHub files
 .github/instructions/*
 .github/prompts/*
 .github/copilot-instructions.md

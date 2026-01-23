@@ -1,10 +1,10 @@
-# SurgicalEdit
+# Scalpel
 
-A demonstration of how to surgically and atomically update Markdown and code documents using LLMs.
+Surgical document editing with LLM-generated SEARCH/REPLACE blocks.
 
 ## Overview
 
-SurgicalEdit shows how to build an LLM-powered tool that makes precise, atomic edits to documents—without breaking things or rewriting unnecessarily. It uses a two-phase **Architect-Editor** pattern:
+Scalpel is a Python library and CLI demo for making precise, atomic edits to documents using LLMs. It uses a two-phase **Architect-Editor** pattern:
 
 1. **Architect**: Reasons about _what_ needs to change (natural language)
 2. **Editor**: Produces precise _SEARCH/REPLACE_ blocks for each change
@@ -22,26 +22,37 @@ This separation improves reliability by limiting the Editor's scope to formattin
 ### Setup
 
 ```bash
-# Clone and install
+# Clone and install with CLI dependencies
 git clone <repo-url>
 cd surgical-edit
-pip install -e .
+uv sync --extra cli
 
 # Configure endpoint
 cp config.example.yaml config.yaml
 # Edit config.yaml with your Azure AI Foundry endpoint
+
+# Login to Azure (for RBAC auth)
+az login --tenant <your-tenant-id>
 ```
 
 ### Usage
 
 ```bash
-python -m surgical_edit <file> "<instruction>"
+uv run python -m scalpel <file> "<instruction>"
 ```
 
 **Example:**
 
 ```bash
-python -m surgical_edit samples/product_spec.md "Fix the typo in the introduction and update the version to 2.0"
+uv run python -m scalpel samples/product_spec.md "Add a new requirement for dark mode support"
+```
+
+**Options:**
+
+```bash
+--dry-run    # Show diff but don't apply changes
+--yes, -y    # Skip approval prompt
+--config     # Path to config.yaml (default: ./config.yaml)
 ```
 
 The tool will:
@@ -97,44 +108,54 @@ Future phases will add flexible matching (whitespace-agnostic, fuzzy).
 ## Project Structure
 
 ```
-surgical-edit/
-├── src/surgical_edit/
-│   ├── main.py             # CLI entry point
-│   ├── client.py           # Azure AI Foundry client
-│   ├── parser.py           # SEARCH/REPLACE parser
-│   ├── patcher.py          # Apply edits to document
+scalpel/
+├── src/scalpel/
+│   ├── __init__.py         # Public API exports
+│   ├── models.py           # Data classes (EditOperation, PatchResult, etc.)
+│   ├── parser.py           # SEARCH/REPLACE block parser
+│   ├── patcher.py          # Apply edits with normalization
 │   ├── diff.py             # Colorized diff display
-│   ├── logger.py           # Console logging
-│   ├── config.py           # Config loader
-│   └── prompts/
-│       ├── architect.py    # Architect prompt
-│       └── editor.py       # Editor prompt
+│   ├── prompts/
+│   │   ├── architect.py    # Architect prompt builder
+│   │   └── editor.py       # Editor prompt builder
+│   └── cli/
+│       ├── main.py         # CLI entry point
+│       ├── client.py       # Azure AI Foundry client
+│       ├── config.py       # Config loader
+│       └── logger.py       # Colorized console logging
 ├── samples/
 │   └── product_spec.md     # Test document
+├── tests/
+│   ├── test_parser.py
+│   └── test_patcher.py
 ├── config.example.yaml     # Config template
 └── docs/
     ├── decisions/          # Decision records
     └── research/           # Background research
 ```
 
+**Dependency Separation:**
+
+- Core library (`scalpel`): No external dependencies
+- CLI harness (`scalpel[cli]`): `azure-ai-inference`, `azure-identity`, `pyyaml`, `colorama`
+
 ## Configuration
 
 Create `config.yaml` from the template:
 
 ```yaml
-# Azure AI Foundry endpoint
-endpoint: "https://<your-resource>.services.ai.azure.com"
-deployment: "gpt-51"
+# Azure AI Foundry endpoint (includes deployment path)
+# Get this from: AI Foundry portal > Your project > Deployments > Target URI
+endpoint: "https://<your-resource>.cognitiveservices.azure.com/openai/deployments/<your-deployment>"
 
-# Model parameters
-temperature: 0.2 # Low for precise edits
-max_tokens: 4096
+# API version for Azure OpenAI
+api_version: "2024-05-01-preview"
 ```
 
 Authentication uses Azure RBAC via `DefaultAzureCredential`. Ensure you're logged in:
 
 ```bash
-az login
+az login --tenant <your-tenant-id>
 ```
 
 ## Roadmap
