@@ -42,18 +42,27 @@ hooks:
       Write-Host "========================================" -ForegroundColor Green
       Write-Host ""
       Write-Host "MCP Endpoint:"
-      Write-Host "  $($outputs.AZURE_FUNCTION_APP_MCP_ENDPOINT)" -ForegroundColor Cyan
+      Write-Host "  $($outputs.functionAppMcpEndpoint)" -ForegroundColor Cyan
       Write-Host ""
       Write-Host "Managed Identity Principal ID:"
-      Write-Host "  $($outputs.AZURE_FUNCTION_APP_PRINCIPAL_ID)" -ForegroundColor Cyan
+      Write-Host "  $($outputs.managedIdentityPrincipalId)" -ForegroundColor Cyan
+      Write-Host ""
+      Write-Host "Storage Account:"
+      Write-Host "  $($outputs.storageAccountName)" -ForegroundColor Cyan
+      Write-Host "  RBAC roles assigned: Blob Data Owner, Queue/Table Data Contributor" -ForegroundColor Gray
       Write-Host ""
       if ([string]::IsNullOrEmpty($outputs.AI_SERVICES_RESOURCE_ID)) {
-        Write-Host "Note: RBAC not configured. Run manually:" -ForegroundColor Yellow
-        Write-Host "  az role assignment create --role 'Cognitive Services OpenAI User' \" -ForegroundColor Yellow
-        Write-Host "    --assignee $($outputs.AZURE_FUNCTION_APP_PRINCIPAL_ID) \" -ForegroundColor Yellow
-        Write-Host "    --scope <your-ai-services-resource-id>" -ForegroundColor Yellow
+        Write-Host "AI Services RBAC: Not configured (AI_SERVICES_RESOURCE_ID not set)" -ForegroundColor Yellow
+        Write-Host "  To enable, add to .azure/<env>/.env:" -ForegroundColor Yellow
+        Write-Host "    AI_SERVICES_RESOURCE_ID=/subscriptions/.../providers/Microsoft.CognitiveServices/accounts/..." -ForegroundColor Yellow
+        Write-Host "  Then run 'azd provision' again, or assign manually:" -ForegroundColor Yellow
+        Write-Host "    az role assignment create --role 'Cognitive Services OpenAI User' ``" -ForegroundColor Yellow
+        Write-Host "      --assignee $($outputs.managedIdentityPrincipalId) ``" -ForegroundColor Yellow
+        Write-Host "      --scope <your-ai-services-resource-id>" -ForegroundColor Yellow
       } else {
-        Write-Host "RBAC configured automatically for AI Services resource." -ForegroundColor Green
+        Write-Host "AI Services RBAC: Configured via Bicep" -ForegroundColor Green
       }
+      Write-Host ""
+      Write-Host "Note: RBAC propagation may take 5-10 minutes." -ForegroundColor Gray
       Write-Host ""
       Write-Host "Next: Run 'azd deploy' to deploy the function code."

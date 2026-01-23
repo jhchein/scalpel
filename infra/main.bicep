@@ -1,6 +1,6 @@
 // Bicep infrastructure for Scalpel MCP Tool
 // Deploys Azure Function App with Flex Consumption plan
-// and Managed Identity for Azure AI Foundry access
+// Uses identity-based storage authentication (no connection strings)
 
 @description('Primary location for all resources')
 param location string = resourceGroup().location
@@ -26,8 +26,14 @@ var storageName = 'stscalpel${resourceSuffix}'
 var appInsightsName = 'appi-scalpel-${resourceSuffix}'
 var logAnalyticsName = 'log-scalpel-${resourceSuffix}'
 
-// Storage Account for Function App
-resource storageAccount 'Microsoft.Storage/storageAccounts@2025-06-01' = {
+// RBAC Role Definition IDs
+var storageBlobDataOwnerRoleId = 'b7e6dc6d-f1e8-4753-8033-0f276bb0955b'
+var storageQueueDataContributorRoleId = '974c5e8b-45b9-4653-ba55-5f855dd0fb88'
+var storageTableDataContributorRoleId = '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3'
+var cognitiveServicesOpenAIUserRoleId = '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd'
+
+// Storage Account for Function App (identity-based access)
+resource storageAccount 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   name: storageName
   location: location
   sku: {
@@ -38,11 +44,20 @@ resource storageAccount 'Microsoft.Storage/storageAccounts@2025-06-01' = {
     supportsHttpsTrafficOnly: true
     minimumTlsVersion: 'TLS1_2'
     allowBlobPublicAccess: false
+    allowSharedKeyAccess: true // Required for initial setup, can disable later
+  }
+}
+
+// Blob container for deployments
+resource deploymentContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  name: '${storageAccount.name}/default/deployments'
+  properties: {
+    publicAccess: 'None'
   }
 }
 
 // Log Analytics workspace for Application Insights
-resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2025-07-01' = {
+resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
   name: logAnalyticsName
   location: location
   properties: {
@@ -64,8 +79,22 @@ resource appInsights 'Microsoft.Insights/components@2020-02-02' = {
   }
 }
 
-// Function App (Flex Consumption)
-resource functionApp 'Microsoft.Web/sites@2025-03-01' = {
+// Flex Consumption hosting plan
+resource flexPlan 'Microsoft.Web/serverfarms@2024-04-01' = {
+  name: 'plan-scalpel-${resourceSuffix}'
+  location: location
+  sku: {
+    name: 'FC1'
+    tier: 'FlexConsumption'
+  }
+  kind: 'functionapp'
+  properties: {
+    reserved: true
+  }
+}
+
+// Function App (Flex Consumption with identity-based storage)
+resource functionApp 'Microsoft.Web/sites@2024-04-01' = {
   name: functionAppName
   location: location
   kind: 'functionapp,linux'
@@ -76,21 +105,36 @@ resource functionApp 'Microsoft.Web/sites@2025-03-01' = {
     type: 'SystemAssigned'
   }
   properties: {
+    serverFarmId: flexPlan.id
     reserved: true
+    functionAppConfig: {
+      deployment: {
+        storage: {
+          type: 'blobContainer'
+          value: '${storageAccount.properties.primaryEndpoints.blob}deployments'
+          authentication: {
+            type: 'SystemAssignedIdentity'
+          }
+        }
+      }
+      scaleAndConcurrency: {
+        maximumInstanceCount: 100
+        instanceMemoryMB: 2048
+      }
+      runtime: {
+        name: 'python'
+        version: '3.12'
+      }
+    }
     siteConfig: {
-      linuxFxVersion: 'Python|3.12'
       appSettings: [
         {
-          name: 'AzureWebJobsStorage'
-          value: 'DefaultEndpointsProtocol=https;AccountName=${storageAccount.name};EndpointSuffix=${environment().suffixes.storage};AccountKey=${storageAccount.listKeys().keys[0].value}'
+          name: 'AzureWebJobsStorage__accountName'
+          value: storageAccount.name
         }
         {
           name: 'FUNCTIONS_EXTENSION_VERSION'
           value: '~4'
-        }
-        {
-          name: 'FUNCTIONS_WORKER_RUNTIME'
-          value: 'python'
         }
         {
           name: 'APPLICATIONINSIGHTS_CONNECTION_STRING'
@@ -111,13 +155,52 @@ resource functionApp 'Microsoft.Web/sites@2025-03-01' = {
       ]
     }
   }
+  dependsOn: [
+    deploymentContainer
+  ]
 }
 
-// Role assignment: Cognitive Services OpenAI User
-// Grants the Function App's managed identity access to Azure AI Foundry
-// Only created if aiServicesResourceId is provided
-var cognitiveServicesOpenAIUserRoleId = '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd'
+// RBAC: Storage Blob Data Owner (for deployment packages and host blobs)
+resource storageBlobDataOwnerRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(storageAccount.id, functionApp.id, storageBlobDataOwnerRoleId)
+  scope: storageAccount
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', storageBlobDataOwnerRoleId)
+    principalId: functionApp.identity.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
 
+// RBAC: Storage Queue Data Contributor (for host queue operations)
+resource storageQueueDataContributorRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(storageAccount.id, functionApp.id, storageQueueDataContributorRoleId)
+  scope: storageAccount
+  properties: {
+    roleDefinitionId: subscriptionResourceId(
+      'Microsoft.Authorization/roleDefinitions',
+      storageQueueDataContributorRoleId
+    )
+    principalId: functionApp.identity.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// RBAC: Storage Table Data Contributor (for lease management)
+resource storageTableDataContributorRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(storageAccount.id, functionApp.id, storageTableDataContributorRoleId)
+  scope: storageAccount
+  properties: {
+    roleDefinitionId: subscriptionResourceId(
+      'Microsoft.Authorization/roleDefinitions',
+      storageTableDataContributorRoleId
+    )
+    principalId: functionApp.identity.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// RBAC: Cognitive Services OpenAI User (for AI Foundry access)
+// Only created if aiServicesResourceId is provided
 resource aiServicesRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!empty(aiServicesResourceId)) {
   name: guid(aiServicesResourceId, functionApp.id, cognitiveServicesOpenAIUserRoleId)
   scope: resourceGroup()
@@ -131,9 +214,44 @@ resource aiServicesRoleAssignment 'Microsoft.Authorization/roleAssignments@2022-
   }
 }
 
+// Entra ID authentication for the Function App
+// Allows both:
+// - System key authentication (for VS Code MCP client)
+// - Entra ID / Managed Identity authentication (for Agent Service)
+resource functionAppAuthSettings 'Microsoft.Web/sites/config@2024-04-01' = {
+  parent: functionApp
+  name: 'authsettingsV2'
+  properties: {
+    globalValidation: {
+      requireAuthentication: false // Allow unauthenticated (system key) access
+      unauthenticatedClientAction: 'AllowAnonymous'
+    }
+    identityProviders: {
+      azureActiveDirectory: {
+        enabled: true
+        registration: {
+          openIdIssuer: 'https://sts.windows.net/${tenant().tenantId}/v2.0'
+          clientId: functionApp.identity.principalId
+        }
+        validation: {
+          defaultAuthorizationPolicy: {
+            allowedApplications: []
+          }
+        }
+      }
+    }
+    login: {
+      tokenStore: {
+        enabled: true
+      }
+    }
+  }
+}
+
 // Outputs
 output functionAppName string = functionApp.name
 output functionAppHostName string = functionApp.properties.defaultHostName
 output functionAppMcpEndpoint string = 'https://${functionApp.properties.defaultHostName}/runtime/webhooks/mcp'
 output managedIdentityPrincipalId string = functionApp.identity.principalId
 output storageAccountName string = storageAccount.name
+output aiServicesResourceId string = aiServicesResourceId
