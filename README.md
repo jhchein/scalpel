@@ -1,72 +1,124 @@
 # Scalpel
 
-Surgical document editing with LLM-generated SEARCH/REPLACE blocks.
+Surgical document editing via MCP. Give any AI agent the ability to make precise, atomic edits to documents using SEARCH/REPLACE blocks.
 
-## Overview
+**Powered by Azure AI Foundry** · Deployable to any MCP-compatible agent (GitHub Copilot, Azure AI Agent Service, custom agents)
 
-Scalpel is a Python library and CLI demo for making precise, atomic edits to documents using LLMs. It uses a two-phase **Architect-Editor** pattern:
+## What It Does
 
-1. **Architect**: Reasons about _what_ needs to change (natural language)
-2. **Editor**: Produces precise _SEARCH/REPLACE_ blocks for each change
+Scalpel is an MCP tool that applies surgical edits to documents. You provide:
 
-This separation improves reliability by limiting the Editor's scope to formatting edits, not deciding what to edit.
+- A document (Markdown, code, config files, etc.)
+- A natural language instruction ("fix the typo", "add a feature to the list")
+
+Scalpel returns:
+
+- The patched document
+- A unified diff showing exactly what changed
+
+```
+User: "Add dark mode to the features list"
+
+<<<<<<< SEARCH
+## Features
+- User authentication
+- Dashboard view
+=======
+## Features
+- User authentication
+- Dashboard view
+- Dark mode
+>>>>>>> REPLACE
+```
+
+The SEARCH/REPLACE format forces the model to quote exact text, which reduces over-editing compared to full document rewrites.
 
 ## Quick Start
 
-### Prerequisites
-
-- Python 3.13+
-- Azure AI Foundry resource with a deployed model (e.g., GPT-5.1)
-- Azure RBAC access to the model endpoint
-
-### Setup
+### Deploy to Azure (Recommended)
 
 ```bash
-# Clone and install with CLI dependencies
-git clone <repo-url>
-cd surgical-edit
-uv sync --extra cli
+# Clone
+git clone https://github.com/jhchein/scalpel.git
+cd scalpel
 
-# Configure endpoint
-cp config.example.yaml config.yaml
-# Edit config.yaml with your Azure AI Foundry endpoint
+# Set your Azure AI Foundry endpoint
+azd env set AZURE_AI_FOUNDRY_ENDPOINT "https://<resource>.cognitiveservices.azure.com/openai/deployments/<deployment>"
 
-# Login to Azure (for RBAC auth)
-az login --tenant <your-tenant-id>
+# Optional: Auto-configure RBAC for AI Services (if in different resource group)
+azd env set AI_SERVICES_RESOURCE_ID "/subscriptions/.../providers/Microsoft.CognitiveServices/accounts/..."
+azd env set AI_SERVICES_RESOURCE_GROUP "<resource-group-name>"
+
+# Deploy
+azd up
 ```
 
-### Usage
+Then add to VS Code (`.vscode/mcp.json`):
+
+```json
+{
+  "servers": {
+    "scalpel": {
+      "type": "http",
+      "url": "https://<your-function-app>.azurewebsites.net/runtime/webhooks/mcp/sse",
+      "headers": {
+        "x-functions-key": "<your-mcp-extension-key>"
+      }
+    }
+  }
+}
+```
+
+Get the key from Azure Portal → Function App → App Keys → `mcp_extension`.
+
+### Run Locally
 
 ```bash
-uv run python -m scalpel <file> "<instruction>"
+cd function
+cp local.settings.json.example local.settings.json
+# Edit local.settings.json with your endpoint
+
+func start
 ```
 
-**Example:**
+VS Code will auto-discover via `.vscode/mcp.json` (scalpel-local).
 
-```bash
-uv run python -m scalpel samples/product_spec.md "Add a new requirement for dark mode support"
+## Usage
+
+Scalpel works with any MCP-compatible agent:
+
+- **GitHub Copilot** (VS Code agent mode)
+- **Azure AI Agent Service** (attach as MCP tool)
+- **Custom agents** (any MCP client)
+
+### Example: GitHub Copilot
+
+```
+@workspace Edit this document to add a "Security" section after "Overview":
+
+# Product Spec
+## Overview
+This document describes...
+## Features
+...
 ```
 
-**Options:**
+Copilot calls Scalpel to generate and apply the edit.
 
-```bash
---dry-run    # Show diff but don't apply changes
---yes, -y    # Skip approval prompt
---config     # Path to config.yaml (default: ./config.yaml)
-```
+### Example: Azure AI Agent Service
 
-The tool will:
-
-1. Show what the Architect identified as needing change
-2. Show the Editor's SEARCH/REPLACE blocks
-3. Display a colorized diff of proposed changes
-4. Ask for approval before applying
+Attach the MCP endpoint as a tool in your agent configuration. The agent can then invoke `scalpel_edit` with a document and instruction.
 
 ## How It Works
 
-### The SEARCH/REPLACE Format
+Scalpel uses a two-phase prompting strategy internally:
 
-The Editor produces blocks in Git-style conflict marker format:
+1. **Architect phase**: Reasons about what needs to change
+2. **Editor phase**: Produces precise SEARCH/REPLACE blocks
+
+This separation improves reliability—the editor's only job is formatting, not deciding what to edit.
+
+### The SEARCH/REPLACE Format
 
 ```
 <<<<<<< SEARCH
@@ -78,159 +130,54 @@ also multiple lines
 >>>>>>> REPLACE
 ```
 
-This format:
+- Familiar to developers (Git conflict marker style)
+- Forces exact text quoting (reduces hallucination)
+- Token-efficient (only changed sections)
 
-- Forces the model to quote exact text (reduces over-editing)
-- Is familiar to developers (matches Git conflict markers)
-- Is token-efficient (only changed sections, not full rewrites)
+### Matching
 
-### The Architect-Editor Split
+Currently uses **exact string matching**. The SEARCH text must appear verbatim. If no match is found, the edit fails gracefully with diagnostics.
 
-**Why two phases?**
+## Standalone CLI
 
-Research shows that asking an LLM to both _reason about_ changes and _format them precisely_ in a single call leads to more errors. By splitting:
+For local testing without MCP:
 
-- **Architect** focuses on understanding the instruction and identifying what to change
-- **Editor** focuses narrowly on producing syntactically correct edit blocks
+```bash
+# Install
+uv sync --extra cli
+cp config.example.yaml config.yaml
+# Edit config.yaml with your endpoint
 
-This mirrors how human code review works: one person identifies issues, another implements fixes.
+# Run
+uv run python -m scalpel samples/product_spec.md "Add a requirement for dark mode"
+```
 
-### Matching and Application
+Options: `--dry-run`, `--yes`, `--config <path>`
 
-Phase 0 uses **exact string matching**. The SEARCH text must appear verbatim in the document. If it doesn't match:
+## Infrastructure
 
-- The tool logs which blocks failed
-- Shows what was expected vs. what exists
-- Exits without making changes
+Deploys to **Azure Functions Flex Consumption** (Linux, Python 3.12):
 
-Future phases will add flexible matching (whitespace-agnostic, fuzzy).
+- Identity-based storage authentication (no connection strings)
+- System-assigned Managed Identity for Azure AI Foundry
+- Cross-resource-group RBAC via Bicep module
 
-## Project Structure
+See [function/README.md](function/README.md) for detailed setup.
+
+## Project Layout
 
 ```
 scalpel/
-├── src/scalpel/
-│   ├── __init__.py         # Public API exports
-│   ├── models.py           # Data classes (EditOperation, PatchResult, etc.)
-│   ├── parser.py           # SEARCH/REPLACE block parser
-│   ├── patcher.py          # Apply edits with normalization
-│   ├── diff.py             # Colorized diff display
-│   ├── prompts/
-│   │   ├── architect.py    # Architect prompt builder
-│   │   └── editor.py       # Editor prompt builder
-│   └── cli/
-│       ├── main.py         # CLI entry point
-│       ├── client.py       # Azure AI Foundry client
-│       ├── config.py       # Config loader
-│       └── logger.py       # Colorized console logging
-├── samples/
-│   └── product_spec.md     # Test document
-├── tests/
-│   ├── test_parser.py
-│   └── test_patcher.py
-├── config.example.yaml     # Config template
-└── docs/
-    ├── decisions/          # Decision records
-    └── research/           # Background research
+├── function/           # MCP server (Azure Functions)
+├── src/scalpel/        # Core library (parser, patcher, prompts)
+├── infra/              # Bicep infrastructure
+├── scripts/            # Build and setup scripts
+└── azure.yaml          # azd deployment config
 ```
 
-**Dependency Separation:**
+## License
 
-- Core library (`scalpel`): No external dependencies
-- CLI harness (`scalpel[cli]`): `azure-ai-inference`, `azure-identity`, `pyyaml`, `colorama`
-
-## Configuration
-
-Create `config.yaml` from the template:
-
-```yaml
-# Azure AI Foundry endpoint (includes deployment path)
-# Get this from: AI Foundry portal > Your project > Deployments > Target URI
-endpoint: "https://<your-resource>.cognitiveservices.azure.com/openai/deployments/<your-deployment>"
-
-# API version for Azure OpenAI
-api_version: "2024-05-01-preview"
-```
-
-Authentication uses Azure RBAC via `DefaultAzureCredential`. Ensure you're logged in:
-
-```bash
-az login --tenant <your-tenant-id>
-```
-
-## Roadmap
-
-### Phase 0 ✅
-
-- Single-file editing
-- Exact string matching
-- CLI with approval flow
-- Colorized logging
-
-### Phase 1 (Current): MCP Tool
-
-- Azure Functions MCP server
-- VS Code / Copilot integration
-- `azd up` deployment
-- Managed Identity auth
-
-### Phase 2: Robustness
-
-- Flexible matching (whitespace, fuzzy)
-- Feedback loop on match failure
-- Multi-file editing
-
-### Phase 3: Agent Service
-
-- Azure AI Foundry Agent Service integration
-- Architect as stateful agent
-- Azure Storage support for large documents
-
-## MCP Tool (Phase 1)
-
-Scalpel is available as an MCP tool for AI agents and GitHub Copilot.
-
-### Quick Start (Local)
-
-```bash
-# Start the MCP server
-cd function
-func start
-```
-
-Then connect from VS Code:
-1. Command palette → **MCP: List Servers**
-2. Start `scalpel-local`
-3. Use in Copilot agent mode
-
-### Demo
-
-In Copilot chat (agent mode):
-
-```
-Edit this document to fix the typo:
-
-# Product Spec
-This is a revolutoinary new product.
-```
-
-Result:
-
-```diff
--This is a revolutoinary new product.
-+This is a revolutionary new product.
-```
-
-See [function/README.md](function/README.md) for full setup and deployment instructions.
-
-## Documentation
-
-- [Phase 0 Design Decisions](docs/decisions/2026-01-22%20-%20Phase%200%20Design%20Decisions.md)
-- [Phase 0 Architecture](docs/decisions/2026-01-22%20-%20Phase%200%20Architecture.md)
-- [Phase 1 MCP Tool Architecture](docs/decisions/2026-01-23%20-%20Phase%201%20MCP%20Tool%20Architecture.md)
-- [MCP Tool Setup & Deployment](function/README.md)
-- [Research: Implementing AI Agents for In-Place Document Editing](docs/research/2026-01-22%20-%20Implementing%20AI%20Agents%20for%20In‑Place%20Document%20Editing.md)
-- [Research: Structural Paradigms for Surgical Document Updates](docs/research/Structural%20Paradigms%20for%20Surgical%20Document%20Updates%20in%20Agentic%20Large%20Language%20Model%20Systems.md)
+TBD
 
 ## License
 
